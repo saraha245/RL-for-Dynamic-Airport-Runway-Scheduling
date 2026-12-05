@@ -38,3 +38,20 @@ TRAFFIC_CONFIGS = {
 }
 
 DEFAULT_SEED = 42
+
+
+@dataclass(frozen=True)
+class QLearningConfig:
+    episodes: int = 2000
+
+    # Learning parameters
+    alpha: float = 0.1
+    gamma: float = 0.99
+
+    # Exploration parameters
+    epsilon_start: float = 1.0
+    epsilon_min: float = 0.05
+    epsilon_decay: float = 0.995
+
+
+Q_LEARNING_CONFIG = QLearningConfig()
