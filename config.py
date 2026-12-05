@@ -46,7 +46,7 @@ class QLearningConfig:
 
     # Learning parameters
     alpha: float = 0.1
-    gamma: float = 0.99
+    gamma: float = 0.90
 
     # Exploration parameters
     epsilon_start: float = 1.0
@@ -66,7 +66,7 @@ class DQNConfig:
 
     # Learning parameters
     learning_rate: float = 0.001
-    gamma: float = 0.99
+    gamma: float = 0.95
 
     # Exploration parameters
     epsilon_start: float = 1.0
@@ -87,3 +87,53 @@ class DQNConfig:
 
 
 DQN_CONFIG = DQNConfig()
+
+
+@dataclass(frozen=True)
+class TuningConfig:
+    traffic_scenarios: tuple = (
+        "medium",
+        "heavy",
+    )
+
+    training_seeds: tuple = (
+        40000,
+        43000,
+    )
+
+    validation_episodes: int = 30
+
+    validation_seed_start: int = 70000
+    validation_seed_stride: int = 1000
+
+    q_learning_episodes: int = 2000
+    dqn_episodes: int = 500
+
+
+TUNING_CONFIG = TuningConfig()
+
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    training_seeds: tuple = (
+        42,
+        20000,
+        23000,
+    )
+
+    evaluation_episodes: int = 50
+
+    evaluation_seed_start: int = 100000
+    evaluation_seed_stride: int = 1000
+
+    q_learning_episodes: int = 2000
+    dqn_episodes: int = 500
+
+    traffic_scenarios: tuple = (
+        "low",
+        "medium",
+        "heavy",
+    )
+
+
+EXPERIMENT_CONFIG = ExperimentConfig()
