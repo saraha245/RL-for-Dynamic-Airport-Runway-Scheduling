@@ -15,12 +15,18 @@ from config import (
 
 from environments.runway_env import RunwayEnv
 
+from dataclasses import replace
+
 
 def train_agent(
     agent_type="q_learning",
     traffic="medium",
     episodes=None,
     seed=42,
+    agent_config=None,
+    model_dir="models",
+    history_dir="results/training",
+    verbose=True,
 ):
     env = RunwayEnv(
         config=TRAFFIC_CONFIGS[traffic]
@@ -28,11 +34,15 @@ def train_agent(
 
     if agent_type == "q_learning":
 
-        if episodes is None:
-            episodes = QLearningConfig().episodes
+        if agent_config is None:
+            agent_config = QLearningConfig()
 
-        agent_config = QLearningConfig(
-            episodes=episodes
+        if episodes is None:
+            episodes = agent_config.episodes
+
+        agent_config = replace(
+            agent_config,
+            episodes=episodes,
         )
 
         agent = QLearningAgent(
@@ -44,11 +54,15 @@ def train_agent(
 
     elif agent_type == "dqn":
 
-        if episodes is None:
-            episodes = DQNConfig().episodes
+        if agent_config is None:
+            agent_config = DQNConfig()
 
-        agent_config = DQNConfig(
-            episodes=episodes
+        if episodes is None:
+            episodes = agent_config.episodes
+
+        agent_config = replace(
+            agent_config,
+            episodes=episodes,
         )
 
         agent = DQNAgent(
@@ -150,10 +164,10 @@ def train_agent(
             else 25
         )
 
-        if (
-            (episode + 1) % print_interval == 0
-            or episode == 0
-            or episode + 1 == episodes
+        if verbose and (
+                (episode + 1) % print_interval == 0
+                or episode == 0
+                or episode + 1 == episodes
         ):
 
             recent_rewards = [
@@ -196,13 +210,13 @@ def train_agent(
 
             print(message, flush=True)
 
-    model_path = Path(
-        f"models/{agent_type}_{traffic}"
+    model_path = Path(model_dir) / (
+        f"{agent_type}_{traffic}"
         f"_seed{seed}.{extension}"
     )
 
-    history_path = Path(
-        f"results/training/{agent_type}_{traffic}"
+    history_path = Path(history_dir) / (
+        f"{agent_type}_{traffic}"
         f"_seed{seed}.csv"
     )
 
@@ -220,8 +234,12 @@ def train_agent(
         index=False,
     )
 
-    print(f"\nModel saved to: {model_path}")
-    print(f"Training history saved to: {history_path}")
+    if verbose:
+        print(f"\nModel saved to: {model_path}")
+        print(
+            f"Training history saved to: "
+            f"{history_path}"
+        )
 
     env.close()
 
