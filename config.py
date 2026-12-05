@@ -55,3 +55,35 @@ class QLearningConfig:
 
 
 Q_LEARNING_CONFIG = QLearningConfig()
+
+
+@dataclass(frozen=True)
+class DQNConfig:
+    episodes: int = 500
+
+    # Neural network architecture
+    hidden_sizes: tuple = (64, 64)
+
+    # Learning parameters
+    learning_rate: float = 0.001
+    gamma: float = 0.99
+
+    # Exploration parameters
+    epsilon_start: float = 1.0
+    epsilon_min: float = 0.05
+    epsilon_decay: float = 0.99
+
+    # Experience replay
+    replay_capacity: int = 50000
+    batch_size: int = 64
+    learning_starts: int = 1000
+
+    # Network update frequencies
+    train_frequency: int = 4
+    target_update_frequency: int = 500
+
+    # Gradient clipping
+    max_grad_norm: float = 10.0
+
+
+DQN_CONFIG = DQNConfig()

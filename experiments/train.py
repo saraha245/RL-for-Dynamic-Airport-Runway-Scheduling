@@ -2,47 +2,86 @@ import argparse
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 
 from agents.q_learning import QLearningAgent
+from agents.dqn import DQNAgent
 
 from config import (
     TRAFFIC_CONFIGS,
     QLearningConfig,
+    DQNConfig,
 )
 
 from environments.runway_env import RunwayEnv
 
 
-def train_q_learning(
+def train_agent(
+    agent_type="q_learning",
     traffic="medium",
-    episodes=2000,
+    episodes=None,
     seed=42,
 ):
     env = RunwayEnv(
         config=TRAFFIC_CONFIGS[traffic]
     )
 
-    agent_config = QLearningConfig(
-        episodes=episodes
-    )
+    if agent_type == "q_learning":
 
-    agent = QLearningAgent(
-        config=agent_config,
-        seed=seed,
-    )
+        if episodes is None:
+            episodes = QLearningConfig().episodes
+
+        agent_config = QLearningConfig(
+            episodes=episodes
+        )
+
+        agent = QLearningAgent(
+            config=agent_config,
+            seed=seed,
+        )
+
+        extension = "pkl"
+
+    elif agent_type == "dqn":
+
+        if episodes is None:
+            episodes = DQNConfig().episodes
+
+        agent_config = DQNConfig(
+            episodes=episodes
+        )
+
+        agent = DQNAgent(
+            config=agent_config,
+            seed=seed,
+        )
+
+        extension = "pth"
+
+    else:
+        raise ValueError(
+            f"Unknown agent: {agent_type}"
+        )
+
+    if episodes <= 0:
+        raise ValueError(
+            "Number of episodes must be positive."
+        )
 
     history = []
 
     for episode in range(episodes):
 
-        # Vary traffic between training episodes.
         obs, info = env.reset(
             seed=seed + episode
         )
 
         epsilon_used = agent.epsilon
 
+        episode_losses = []
+
         while True:
+
             action = agent.select_action(
                 obs,
                 training=True,
@@ -52,7 +91,7 @@ def train_q_learning(
                 env.step(action)
             )
 
-            agent.update(
+            update_result = agent.update(
                 observation=obs,
                 action=action,
                 reward=reward,
@@ -60,53 +99,111 @@ def train_q_learning(
                 terminated=terminated,
             )
 
+            if (
+                agent_type == "dqn"
+                and update_result is not None
+            ):
+                episode_losses.append(
+                    update_result
+                )
+
             obs = next_obs
 
             if terminated or truncated:
                 break
 
-        history.append({
+        record = {
             "episode": episode + 1,
             "agent": agent.name,
             "traffic": traffic,
             "seed": seed,
             "epsilon": epsilon_used,
-            "q_table_size": len(agent.q_table),
             **info,
-        })
+        }
+
+        if agent_type == "q_learning":
+            record["q_table_size"] = len(
+                agent.q_table
+            )
+
+        elif agent_type == "dqn":
+
+            record["mean_loss"] = (
+                float(np.mean(episode_losses))
+                if episode_losses else None
+            )
+
+            record["replay_size"] = len(
+                agent.replay_buffer
+            )
+
+            record["optimization_steps"] = (
+                agent.optimization_steps
+            )
+
+        history.append(record)
 
         agent.decay_epsilon()
 
+        print_interval = (
+            100 if agent_type == "q_learning"
+            else 25
+        )
+
         if (
-            (episode + 1) % 100 == 0
+            (episode + 1) % print_interval == 0
             or episode == 0
             or episode + 1 == episodes
         ):
+
             recent_rewards = [
                 row["total_reward"]
                 for row in history[-100:]
             ]
 
-            mean_reward = (
-                sum(recent_rewards)
-                / len(recent_rewards)
+            mean_reward = float(
+                np.mean(recent_rewards)
             )
 
-            print(
+            message = (
                 f"Episode {episode + 1:5d}/{episodes} | "
                 f"Reward: {info['total_reward']:9.2f} | "
                 f"Mean reward: {mean_reward:9.2f} | "
-                f"Epsilon: {agent.epsilon:.3f} | "
-                f"States: {len(agent.q_table)}"
+                f"Epsilon: {agent.epsilon:.3f}"
             )
 
+            if agent_type == "q_learning":
+
+                message += (
+                    f" | States: {len(agent.q_table)}"
+                )
+
+            elif agent_type == "dqn":
+
+                mean_loss = record["mean_loss"]
+
+                loss_text = (
+                    f"{mean_loss:.4f}"
+                    if mean_loss is not None
+                    else "N/A"
+                )
+
+                message += (
+                    f" | Loss: {loss_text}"
+                    f" | Replay: "
+                    f"{len(agent.replay_buffer)}"
+                )
+
+            print(message, flush=True)
+
     model_path = Path(
-        f"models/q_learning_{traffic}_seed{seed}.pkl"
+        f"models/{agent_type}_{traffic}"
+        f"_seed{seed}.{extension}"
     )
 
     history_path = Path(
-        f"results/training/"
-        f"q_learning_{traffic}_seed{seed}.csv"
+        f"results/training/{agent_type}_{traffic}"
+        f"_seed{seed}.csv"
     )
 
     agent.save(model_path)
@@ -116,7 +213,9 @@ def train_q_learning(
         exist_ok=True,
     )
 
-    pd.DataFrame(history).to_csv(
+    history_df = pd.DataFrame(history)
+
+    history_df.to_csv(
         history_path,
         index=False,
     )
@@ -126,17 +225,44 @@ def train_q_learning(
 
     env.close()
 
-    return agent, pd.DataFrame(history)
+    return agent, history_df
+
+
+def train_q_learning(
+    traffic="medium",
+    episodes=2000,
+    seed=42,
+):
+    return train_agent(
+        agent_type="q_learning",
+        traffic=traffic,
+        episodes=episodes,
+        seed=seed,
+    )
+
+
+def train_dqn(
+    traffic="medium",
+    episodes=500,
+    seed=42,
+):
+    return train_agent(
+        agent_type="dqn",
+        traffic=traffic,
+        episodes=episodes,
+        seed=seed,
+    )
 
 
 if __name__ == "__main__":
+
     parser = argparse.ArgumentParser(
         description="Train runway scheduling agents"
     )
 
     parser.add_argument(
         "--agent",
-        choices=["q_learning"],
+        choices=["q_learning", "dqn"],
         default="q_learning",
     )
 
@@ -149,7 +275,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--episodes",
         type=int,
-        default=2000,
+        default=None,
     )
 
     parser.add_argument(
@@ -160,7 +286,8 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    train_q_learning(
+    train_agent(
+        agent_type=args.agent,
         traffic=args.traffic,
         episodes=args.episodes,
         seed=args.seed,
