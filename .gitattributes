@@ -1,0 +1,19 @@
+# Consistent text file line endings
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Binary research artifacts
+*.png binary
+*.pdf binary
+*.pth binary
+*.pkl binary
+*.zip binary
+*.jpg binary

@@ -244,3 +244,23 @@ __pycache__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Intermediate hyperparameter tuning artifacts
+results/tuning/dqn/
+results/tuning/q_learning/
+results/tuning/smoke/
+
+# Preliminary and exploratory experiments
+results/preliminary/
+results/exploratory/
+results/generalization/smoke/
+
+# Standalone evaluation smoke tests
+results/evaluation/evaluation_fcfs_medium_seed42_eval12000.csv
+results/evaluation/evaluation_all_medium_seed42_eval91000.csv
+
+# Experiment execution logs
+results/*_log.txt
+
+# Local archives
+*.zip
